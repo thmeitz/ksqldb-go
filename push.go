@@ -81,6 +81,9 @@ func (api *KsqldbClient) Push(ctx context.Context, options QueryOptions,
 		return fmt.Errorf("error creating new request with context: %w", err)
 	}
 
+	// Push reads each row separately. Pull expects one JSON array instead.
+	req.Header.Set("Accept", "application/vnd.ksqlapi.delimited.v1")
+
 	//  make the request
 	res, err := api.http.Do(req)
 

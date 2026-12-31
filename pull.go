@@ -72,7 +72,6 @@ func (api *KsqldbClient) Pull(ctx context.Context, options QueryOptions) (header
 	if err != nil {
 		return header, payload, fmt.Errorf("can't create new request with context: %w", err)
 	}
-	req.Header.Add("Accept", "application/json; charset=utf-8")
 
 	res, err := api.http.Do(req)
 	if err != nil {
