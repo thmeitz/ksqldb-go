@@ -24,6 +24,7 @@ import (
 	"io/ioutil"
 	"net/http"
 
+	"github.com/thmeitz/ksqldb-go/internal"
 	"github.com/thmeitz/ksqldb-go/net"
 )
 
@@ -38,6 +39,8 @@ func newKsqlRequest(ctx context.Context, api net.HTTPClient, payload io.Reader) 
 		return req, err
 	}
 
+	req.Header.Set("Content-Type", internal.KsqlJSON)
+	req.Header.Set("Accept", internal.KsqlJSON)
 	if api.BasicAuth() != "" {
 		req.Header.Add("Authorization", "Basic "+api.BasicAuth())
 	}
@@ -97,6 +100,8 @@ func newPostRequest(api net.HTTPClient, ctx context.Context, endpoint string, pa
 		return req, fmt.Errorf("can't create new request with context: %w", err)
 	}
 
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
 	if api.BasicAuth() != "" {
 		req.Header.Add("Authorization", "Basic "+api.BasicAuth())
 	}

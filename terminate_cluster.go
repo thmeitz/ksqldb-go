@@ -22,6 +22,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+
+	"github.com/thmeitz/ksqldb-go/internal"
 )
 
 type TerminateClusterTopics struct {
@@ -61,7 +63,7 @@ func (api *KsqldbClient) TerminateCluster(ctx context.Context, topics ...string)
 		return nil, fmt.Errorf("can't marshal data %w", err)
 	}
 
-	res, err := api.http.Post(ctx, url, "application/vnd.ksql.v1+json", bytes.NewBuffer(b))
+	res, err := api.http.Post(ctx, url, internal.KsqlJSON, bytes.NewBuffer(b))
 	if err != nil {
 		return nil, fmt.Errorf("%w", err)
 	}

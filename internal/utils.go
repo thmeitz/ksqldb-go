@@ -23,6 +23,9 @@ import (
 	"strings"
 )
 
+// KsqlJSON is the versioned media type for the ksqlDB REST API.
+const KsqlJSON = "application/vnd.ksql.v1+json"
+
 // ValidateUrl checks the url; url must not contain a trailing slash
 func GetUrl(path string) (*url.URL, error) {
 	trimmedPath := strings.TrimSuffix(path, "/")

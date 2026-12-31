@@ -3,10 +3,13 @@ package ksqldb_test
 import (
 	"bytes"
 	"context"
+	"io"
 	"io/ioutil"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	"github.com/thmeitz/ksqldb-go"
@@ -63,7 +66,70 @@ func TestNewPostRequest_Successful(t *testing.T) {
 	require.Nil(t, err)
 }
 
-func TestNewQueryRequest(t *testing.T) {
+func TestRequestMediaTypes(t *testing.T) {
+	const (
+		ksqlJSON  = "application/vnd.ksql.v1+json"
+		plainJSON = "application/json"
+		delimited = "application/vnd.ksqlapi.delimited.v1"
+	)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		contentType := r.Header.Values("Content-Type")
+		accept := r.Header.Values("Accept")
+		switch r.URL.Path {
+		case "/info":
+			assert.Empty(t, contentType)
+			assert.Equal(t, []string{ksqlJSON}, accept)
+			io.WriteString(w, "{}")
+		case "/ksql", "/ksql/terminate":
+			assert.Equal(t, []string{ksqlJSON}, contentType)
+			assert.Equal(t, []string{ksqlJSON}, accept)
+			io.WriteString(w, "[]")
+		case "/close-query":
+			assert.Equal(t, []string{plainJSON}, contentType)
+			assert.Equal(t, []string{plainJSON}, accept)
+		case "/query-stream":
+			assert.Equal(t, []string{plainJSON}, contentType)
+			assert.Len(t, accept, 1)
+			switch r.Header.Get("Accept") {
+			case plainJSON:
+				io.WriteString(w, `[{"columnNames":["N"],"columnTypes":["INTEGER"]},[42]]`)
+			case delimited:
+				io.WriteString(w, "{\"queryId\":\"q\"}\n[42]\n")
+			default:
+				t.Errorf("unexpected query Accept header: %v", accept)
+				w.WriteHeader(http.StatusNotAcceptable)
+			}
+		default:
+			t.Errorf("unexpected path: %s", r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	client, err := ksqldb.NewClientWithOptions(net.Options{BaseUrl: server.URL})
+	require.NoError(t, err)
+	defer client.Close()
+	ctx := context.Background()
+	_, err = client.GetServerInfo(ctx)
+	require.NoError(t, err)
+	_, err = client.Execute(ctx, ksqldb.ExecOptions{KSql: "SHOW STREAMS;"})
+	require.NoError(t, err)
+	_, err = client.TerminateCluster(ctx)
+	require.NoError(t, err)
+	require.NoError(t, client.ClosePushQuery(ctx, "q"))
+
+	query := ksqldb.QueryOptions{Sql: "SELECT * FROM items;"}
+	header, data, err := client.Pull(ctx, query)
+	require.NoError(t, err)
+	require.Len(t, header.Columns, 1)
+	require.Equal(t, ksqldb.Payload{{float64(42)}}, data)
+
+	rows := make(chan ksqldb.Row, 1)
+	headers := make(chan ksqldb.Header, 1)
+	require.NoError(t, client.Push(ctx, query, rows, headers))
+	require.Len(t, headers, 1)
+	require.Equal(t, "q", (<-headers).QueryId)
+	require.Len(t, rows, 1)
+	require.Equal(t, ksqldb.Row{float64(42)}, <-rows)
 }
 
 func TestNewQueryStreamRequest(t *testing.T) {

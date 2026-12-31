@@ -114,6 +114,7 @@ func (c *Client) Get(ctx context.Context, url string) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("Accept", internal.KsqlJSON)
 	return c.Do(req)
 }
 
@@ -129,6 +130,9 @@ func (c *Client) Post(ctx context.Context, url, contentType string, body io.Read
 		return nil, err
 	}
 	req.Header.Set("Content-Type", contentType)
+	if contentType == internal.KsqlJSON {
+		req.Header.Set("Accept", internal.KsqlJSON)
+	}
 
 	return c.Do(req)
 }
